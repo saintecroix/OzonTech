@@ -1,0 +1,17 @@
+# Local editor and OS files
+.idea/
+.vscode/
+.DS_Store
+*~
+
+# Local configuration and PostgreSQL volume
+.env
+.env.*
+!.env.example
+/data/
+
+# Go binaries and test output
+/app
+/app.exe
+*.test
+coverage.out

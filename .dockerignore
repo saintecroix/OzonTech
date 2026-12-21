@@ -1,3 +1,11 @@
 # .dockerignore
 docker-compose.yaml
 Dockerfile
+.git
+data/
+.idea/
+.vscode/
+.DS_Store
+.env
+.env.*
+*~
