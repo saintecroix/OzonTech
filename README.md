@@ -1,32 +1,52 @@
-# OzonTech
-### Инструкция к использованию
-Команда запуска: `docker compose up -d --build`  
-Параметр `memory` может быть только `inmemory` или `postgres`
-Пример тела post-запроса `http://127.0.0.1:4000/post`:
-```json
-{
-  "memory": "postgres",
-  "data": "https://www.google.com/"
-}
+# Сервис сокращения ссылок на Go
+
+HTTP API принимает URL, выдаёт десятисимвольный код и по этому коду возвращает исходный адрес в JSON. В каждом запросе клиент выбирает, где хранить и искать ссылки — в памяти процесса или в PostgreSQL.
+
+## Быстрый старт
+
+Для проверки в памяти достаточно Go 1.21 или новее. Из корня проекта запустите сервер на локальном интерфейсе.
+
+```sh
+go run ./cmd/app -addr 127.0.0.1:4000
 ```
-Пример тела ответа:
-```json
-{
-  "url": "https://www.google.com/",
-  "short-url": "WqiyWolLpL"
-}
+
+Если используете Docker Compose, запустите только сервис приложения командой `docker compose up --build app`.
+
+## Пример запросов
+
+В другом терминале отправьте URL в `POST /post`.
+
+```sh
+curl -sS http://127.0.0.1:4000/post \
+  -H 'Content-Type: application/json' \
+  -d '{"memory":"inmemory","data":"https://example.org/"}'
 ```
-Пример телa get-запроса `http://127.0.0.1:4000/get`:
+
+Пример ответа для этого URL
+
 ```json
-{
-  "memory": "postgres",
-  "data": "WqiyWolLpL"
-}
+{"url":"https://example.org/","short-url":"OBRt20smgf"}
 ```
-Пример тела ответа:
-```json
-{
-  "url": "https://www.google.com/",
-  "short-url": "WqiyWolLpL"
-}
+
+Чтобы получить исходный адрес, передайте значение `short-url` в поле `data`. Обработчик `GET /get` читает JSON из тела запроса.
+
+```sh
+curl -sS -X GET http://127.0.0.1:4000/get \
+  -H 'Content-Type: application/json' \
+  -d '{"memory":"inmemory","data":"OBRt20smgf"}'
 ```
+
+При успешном поиске API вернёт ту же пару полей. Для неизвестного кода в режиме `inmemory` сервер отвечает `404`.
+
+## Хранение данных
+
+При записи и поиске указывайте одно и то же значение поля `memory`.
+
+- `inmemory` хранит пары «код — URL» в памяти процесса. После перезапуска записи теряются.
+- `postgres` использует PostgreSQL через `database/sql` и `lib/pq`. Для этого режима нужна доступная база с таблицей `public.urls` и столбцами `name`, `shortname`. Перед запуском сверьте параметры подключения в [DbConnection](internal/services/logic.go) с настройками своей базы. Приложение само таблицу не создаёт.
+
+## Где смотреть код
+
+- [Точка входа](cmd/app/main.go) — запуск HTTP-сервера и флаг `-addr`.
+- [Маршруты](internal/transport/routes.go) и [обработчики](internal/transport/handlers.go) — разбор JSON, выбор хранилища и формирование ответа.
+- [Логика сервиса](internal/services/logic.go) — проверка URL и генерация кода.
